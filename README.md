@@ -196,6 +196,23 @@ Then Sgt. Vance runs an 18-step guided tutorial with a spotlight on what to tap:
 - Skip it any time (two taps), and replay the tutorial or the intro from **Settings > Data**.
 - Returning players never see it. Players who were part-way through the old four hints get the new tutorial without the intro.
 
+## Update 8.0: Field Engineering
+
+Build in battle. Until now everything was built between battles; in battle you only had abilities and troops. The plan and results are in [docs/update-8.0-plan.md](docs/update-8.0-plan.md).
+
+**Supplies** (Command Center 3): every battle starts with 60; kills pay a fifth of their bounty and cleared waves 10 per wave (Firing Range: 400 to experiment with, none earned). Tap the hammer on the troop bar, pick a structure, tap the map:
+- **Barricade** (30): three barricades in a line across the road.
+- **Mine cluster** (55): three mines around the spot.
+- **Field Turret** (110): a machine gun for ground and air.
+- **Flak Nest** (120): anti-air only, long reach.
+- **Ammo Cache** (90): defenses within 3.5 tiles fire 20% faster.
+
+Each copy costs 15% more than the last in that battle; at most 6 + your Command Center level stand at once (18 at level 12); Jammer Trucks block building near them. Field structures scale with your Command Center and disappear when the battle ends: they never reach saves, layouts, base codes, the Gauntlet's carried damage, mastery, the Field Album, base power or the Vengeance Tower.
+
+**Refinements:** Counteroffensive camps pulse on the minimap · a returning expedition gets a message · a destroyed Ammo Bunker or Radar Station stops boosting its guns at once (it used to last until the battle ended) · decoys no longer count toward base power · new daily order, weekly contract, mission and achievement for field engineering.
+
+In simulated endless battles at Command Center 7, building field turrets on the approach roads raised the average from 25.75 to 27.75 waves. Every rule has a logic check (118 in `tests/logic.test.js`), and a fuzz test of all seven battle modes with random input and building is clean.
+
 ## Update 7.1: new troops and troop balance
 
 **Six new troops**, so every Barracks level up to 12 unlocks something: Grenadier Squad (Barracks 2, lobbed grenades with splash) · Stinger Team (6, long-range missiles that only hit aircraft, very hard) · Commando (9, fast and tough, reveals Stealth Commandos within 4 tiles) · Anti-Tank Team (10, 2.5x damage to vehicles and bosses) · Heavy Tank (11, splash gun, takes 30% less damage) · Heavy Gunship (12, flying, out of reach of ground troops). 17 troop types in all.
@@ -268,6 +285,7 @@ Found by simulating endless waves at every Command Center level, all 18 campaign
 - `js/settings.js` – main menu and the tabbed Settings screen
 - `js/warlords.js` – Update 4.0: weather, morale, Sentry Gun, Drone Hangar, new enemies, Maj. Kade, Shield Trooper, checkpoints, forecast, Vault, Trading Post, mastery, leagues, gear upgrades, share codes, Intel feed, undo-sell
 - `js/tutorial.js` – the first-launch intro and the guided tutorial (Sgt. Vance)
+- `js/fieldworks.js` – Update 8.0: Field Engineering (supplies, the build menu, placement and the field structures' art)
 - `js/offensive.js` – Update 7.0: the Counteroffensive mode and Siege Camps, special ammunition (burns and chills), Expeditions
 - `js/overhaul.js` – Update 6.0: Blueprints (layout planner), Base Inspector, Upgrade Advisor, Weekly contracts, upgrade-all, and the battle hooks for the 6.0 research, field upgrades and Apocalypse threat
 - `js/legends.js` – Update 5.0: the Gauntlet, Paragons, Challenge Editor, Commander Knowledge, Vengeance Tower, Decoy Beacon, army presets, Field Album, win streaks, Weekend Blitz, welcome-back report

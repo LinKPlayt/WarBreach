@@ -380,8 +380,21 @@ function openExpeditions(back) {
   }, 1000);
 }
 
+// A party back at the gate gets one toast (on the base screen), not just a dot on the hub icon.
+// (a timer of its own: game.js, which owns the main loop, loads after this file)
+function noticeExpeditions() {
+  if (typeof S === 'undefined' || !S || B || !S.expeditions || !Array.isArray(S.expeditions.active)) return;
+  const back = S.expeditions.active.filter(e => Date.now() >= e.end && !e.told);
+  if (!back.length) return;
+  for (const e of back) e.told = true;
+  const t = expType(back[0].id);
+  toast(back.length > 1 ? `${back.length} expedition parties are back. Open Expeditions to welcome them home` : `${t ? t.name : 'An expedition'} is back. Open Expeditions to welcome the party home`, 'good');
+  save();
+}
+
 /* ================= Wiring ================= */
 (function wireOffensive() {
+  setInterval(noticeExpeditions, 2000);
   const _startWave = startWave;
   startWave = function (n) { _startWave(n); if (B && B.mission && B.mission.strike && n === 1) placeCamps(); };
   const _enemyUpdate = stormEnemyUpdate;

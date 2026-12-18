@@ -89,7 +89,7 @@ function warDamageMod(u, ed, dmg, src) {
 function warEnemyKilled(u, e) {
   if (B.practice) return;
   B.morale = Math.min(100, B.morale + (e.boss ? MORALE.perBoss : e.vehicle || e.air ? MORALE.perVehicle : MORALE.perKill));
-  if (SHOOTER && !SHOOTER._dead && DEFS[SHOOTER.type] && DEFS[SHOOTER.type].dmg) addMastery(SHOOTER.type, 1);
+  if (SHOOTER && !SHOOTER._dead && DEFS[SHOOTER.type] && DEFS[SHOOTER.type].dmg && !DEFS[SHOOTER.type].decoy) addMastery(SHOOTER.type, 1);
 }
 
 /* ================= Morale and the Rally Cry ================= */
@@ -553,7 +553,7 @@ function addMastery(type, n) {
     toast(msg, 'good'); logEvent('mastery', msg);
   }
 }
-function masteryTypes() { return Object.keys(DEFS).filter(t => DEFS[t].dmg && !DEFS[t].trap && t !== 'hq'); }
+function masteryTypes() { return Object.keys(DEFS).filter(t => DEFS[t].dmg && !DEFS[t].trap && !DEFS[t].decoy && t !== 'hq'); }
 function openMastery(back) {
   const rows = masteryTypes().map(t => {
     const k = (S.mastery || {})[t] || 0, tier = masteryTier(k), next = MASTERY.tiers[tier];
@@ -576,7 +576,7 @@ function basePower() {
   for (const b of S.buildings) {
     if (b.level < 1) continue;
     const d = DEFS[b.type];
-    if (d.deco) continue;
+    if (d.deco || d.decoy) continue; // battle-only structures are not part of the base
     const st = statsFor(b.type, b.level);
     if (d.dmg && !d.trap) p += st.dps * (b.paragon ? PARAGON.dmg * PARAGON.rate : 1);
     p += st.hp / 40;
@@ -641,7 +641,7 @@ const SHARE_PREFIX5 = 'WB5:';
 const SHARE_XY = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 function exportLayoutCode() {
   const by = {};
-  for (const b of S.buildings) (by[b.type] = by[b.type] || []).push(SHARE_XY[b.x] + SHARE_XY[b.y]);
+  for (const b of S.buildings) if (!DEFS[b.type].decoy) (by[b.type] = by[b.type] || []).push(SHARE_XY[b.x] + SHARE_XY[b.y]);
   return SHARE_PREFIX5 + Object.entries(by).map(([t, p]) => `${t}-${p.join('')}`).join('.');
 }
 // Reads WB5 and WB4 codes into [[type, x, y], ...]. Forgiving about what comes along when a

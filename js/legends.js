@@ -600,7 +600,7 @@ function openChallengeEditor(back) {
 function albumPages() {
   const kills = S.stats.killsBy || {};
   const enemyTypes = Object.keys(ENEMIES).filter(t => !ENEMIES[t].raidBoss && !ENEMIES[t].boss && !ENEMIES[t].camp);
-  const defTypes = Object.keys(DEFS).filter(t => DEFS[t].dmg && !DEFS[t].trap && t !== 'hq');
+  const defTypes = Object.keys(DEFS).filter(t => DEFS[t].dmg && !DEFS[t].trap && !DEFS[t].decoy && t !== 'hq');
   const best = t => S.buildings.filter(b => b.type === t).reduce((m, b) => Math.max(m, b.level), 0);
   const weathers = S.stats.weathers || {}, times = S.stats.daytimes || {};
   return [
@@ -703,6 +703,13 @@ const WHATS_NEW_55 = [
   ['Building panel', 'Costs wrap instead of being cut off, and the panel no longer covers the Campaign button'],
   ['Boss Raid', 'The time-up message names the right boss'],
 ];
+const WHATS_NEW_8 = [
+  ['Field engineering', 'Build in battle (Command Center 3). Kills and cleared waves earn supplies; tap the hammer on the troop bar and drop barricades, mine clusters, field turrets, flak nests and ammo caches anywhere on the map. They last for the battle'],
+  ['Counteroffensive', 'Siege camps pulse on the minimap so they are easy to find'],
+  ['Expeditions', 'A party back at the gate now gets a message, not just a dot'],
+  ['Fixes', 'A destroyed Ammo Bunker or Radar Station stopped boosting its guns only when the battle ended; now right away. Decoys no longer count toward base power'],
+  ['More goals', 'A daily order, a weekly contract, a mission and an achievement for field engineering'],
+];
 const WHATS_NEW_71 = [
   ['Six new troops', 'Grenadier Squad (Barracks 2, splash grenades), Stinger Team (6, anti-air missiles), Commando (9, spots Stealth Commandos), Anti-Tank Team (10), Heavy Tank (11) and Heavy Gunship (12). Something new at every Barracks level'],
   ['Troop balance', 'Marksman: less damage and range 6 (it beat every other troop). Rocket Trooper: range 4.5, more damage and health, so it outranges tanks. Machine Gunner more health, Attack Helicopter more damage'],
@@ -740,9 +747,9 @@ const WHATS_NEW_56 = [
 ];
 // Shows once per update: for 5.0 itself, and again for 5.5 and 5.6 to players who already saw 5.0.
 function maybeShowWhatsNew5() {
-  if (S.seenUpdate5 === UPDATE5_VERSION && S.seenUpdate55 === UPDATE55_VERSION && S.seenUpdate56 === UPDATE56_VERSION && S.seenUpdate6 === UPDATE6_VERSION && S.seenUpdate7 === UPDATE7_VERSION && S.seenUpdate71 === UPDATE71_VERSION) return false;
+  if (S.seenUpdate5 === UPDATE5_VERSION && S.seenUpdate55 === UPDATE55_VERSION && S.seenUpdate56 === UPDATE56_VERSION && S.seenUpdate6 === UPDATE6_VERSION && S.seenUpdate7 === UPDATE7_VERSION && S.seenUpdate71 === UPDATE71_VERSION && S.seenUpdate8 === UPDATE8_VERSION) return false;
   const fresh = S.tut != null && S.tut < 99;
-  Object.assign(S, { seenUpdate71: UPDATE71_VERSION, seenUpdate7: UPDATE7_VERSION, seenUpdate6: UPDATE6_VERSION, seenUpdate56: UPDATE56_VERSION, seenUpdate55: UPDATE55_VERSION, seenUpdate5: UPDATE5_VERSION, seenUpdate4: UPDATE4_VERSION, seenUpdate3: UPDATE3_VERSION, seenPatch: PATCH_VERSION, seenUpdate2: UPDATE2_VERSION, seenUpdate: UPDATE_VERSION });
+  Object.assign(S, { seenUpdate8: UPDATE8_VERSION, seenUpdate71: UPDATE71_VERSION, seenUpdate7: UPDATE7_VERSION, seenUpdate6: UPDATE6_VERSION, seenUpdate56: UPDATE56_VERSION, seenUpdate55: UPDATE55_VERSION, seenUpdate5: UPDATE5_VERSION, seenUpdate4: UPDATE4_VERSION, seenUpdate3: UPDATE3_VERSION, seenPatch: PATCH_VERSION, seenUpdate2: UPDATE2_VERSION, seenUpdate: UPDATE_VERSION });
   save();
   if (fresh) return false;
   openWhatsNew5();
@@ -751,8 +758,10 @@ function maybeShowWhatsNew5() {
 function openWhatsNew5(back) {
   openModal(`
     <div class="settings">
-      <div class="m-head"><div><span class="stamp">Update ${UPDATE71_VERSION}</span><h2>Counterstrike</h2></div></div>
-      <p class="lead">The Counteroffensive and Expeditions are at the top of the Operations hub (compass). Ammunition is on each defense's panel.</p>
+      <div class="m-head"><div><span class="stamp">Update ${UPDATE8_VERSION}</span><h2>Field Engineering</h2></div></div>
+      <p class="lead">In battle, tap the hammer on the troop bar to build with supplies. The Counteroffensive and Expeditions are at the top of the Operations hub (compass).</p>
+      <div class="chap">${UPDATE8_VERSION}: Field Engineering</div>
+      <ul class="whats-new">${WHATS_NEW_8.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>
       <div class="chap">${UPDATE71_VERSION}: new troops and balance</div>
       <ul class="whats-new">${WHATS_NEW_71.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>
       <div class="chap">${UPDATE7_VERSION}: Counterstrike</div>

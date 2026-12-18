@@ -331,7 +331,7 @@ function openWardrobe() {
 /* ---------------- Base layouts and edit mode ---------------- */
 function saveLayout(i) {
   const pos = {};
-  for (const b of S.buildings) pos[b.id] = [b.x, b.y];
+  for (const b of S.buildings) if (!DEFS[b.type].decoy) pos[b.id] = [b.x, b.y];
   S.layouts[i] = { name: `Layout ${i + 1}`, saved: Date.now(), pos };
   save(); toast(`Saved to layout ${i + 1}`, 'good'); openLayouts();
 }

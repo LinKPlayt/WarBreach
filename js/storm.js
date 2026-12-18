@@ -740,6 +740,10 @@ function updateMinimap() {
     if (u.hp <= 0 || (ENEMIES[u.type].stealth && !u.revealed)) continue;
     const e = ENEMIES[u.type];
     dot(u.x, u.y, (e.boss ? 5 : e.vehicle ? 3 : 2.2) * k, e.boss ? '#ffcf5a' : u.air ? '#ff9a6a' : '#ff4a2a');
+    if (e.camp) { // Counteroffensive objectives: a pulsing ring so they are easy to find
+      g.strokeStyle = `rgba(255,90,60,${0.55 + Math.sin(tSec * 5) * 0.35})`; g.lineWidth = 2 / sx;
+      g.beginPath(); g.ellipse(u.x, u.y, 9 * k / sx * 0.6, 9 * k / sy * 0.6, 0, 0, Math.PI * 2); g.stroke();
+    }
   }
   for (const c of B.crates) dot(c.x, c.y, 3.5 * k, Math.sin(tSec * 8) > 0 ? '#ffe08a' : '#f2b632');
   if (B.hero && !B.hero.dead) dot(B.hero.x, B.hero.y, 3.4 * k, '#ffffff');

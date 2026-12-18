@@ -282,7 +282,7 @@ function battleUpdate(dt) {
   B.units = B.units.filter(u => u.hp > 0);
 
   for (const b of S.buildings) if (!b._dead) updateDefense(b, dt);
-  for (const b of S.buildings) if (b.type === 'mine' && !b._dead && b.level >= 1) checkMine(b);
+  for (const b of S.buildings) if ((b.type === 'mine' || b.type === 'fieldmine') && !b._dead && b.level >= 1) checkMine(b);
 
   for (const p of B.shots) updateShot(p, dt);
   SHOOTER = null;
@@ -564,6 +564,7 @@ function damageBuilding(b, dmg, attacker) {
     b._hp = 0;
     b._dead = true;
     B.lastT = 0;
+    if (DEFS[b.type].aura) computeAuras();
     const c = centerOf(b);
     explosion(c.x, c.y, DEFS[b.type].size * 18);
     Sound.play(b.type === 'wall' ? 'boom' : 'bigboom');
@@ -788,7 +789,7 @@ function updateDefense(b, dt) {
   b._flash = 0.06;
   if (b.type !== 'flame' && b.type !== 'tesla' && b.type !== 'laser') {
     const lc = centerOf(b), ang = Math.atan2(b._tgt.y - lc.y, b._tgt.x - lc.x);
-    const big = !(b.type === 'mg' || b.type === 'hq' || b.type === 'watchtower' || b.type === 'sentry');
+    const big = !(b.type === 'mg' || b.type === 'hq' || b.type === 'watchtower' || b.type === 'sentry' || b.type === 'fieldturret');
     const reach = b.type === 'howitzer' ? 54 : b.type === 'cannon' ? 40 : b.type === 'hq' ? 0 : 26;
     B.fx.push({ kind: 'mflash', x: lc.x + Math.cos(ang) * reach, y: lc.y - (b.type === 'hq' ? 40 : 8) + Math.sin(ang) * reach, a: ang, r: big ? 16 : 8, life: big ? 0.09 : 0.05, max: big ? 0.09 : 0.05 });
     if (!big && gfxQuality() !== 'low' && Math.random() < 0.6) particles.push({ kind: 'casing', x: lc.x, y: lc.y - 6, vx: Math.cos(ang + 1.7) * (40 + Math.random() * 40), vy: -70 - Math.random() * 40, g: 420, floor: lc.y + 10 + Math.random() * 8, life: 0.9, max: 0.9, r: 1.5, rot: Math.random() * 6, vr: 20 });
@@ -800,6 +801,8 @@ function updateDefense(b, dt) {
   switch (b.type) {
     case 'mg':
     case 'sentry':
+    case 'fieldturret':
+    case 'flaknest':
     case 'hq':
       Sound.play('mg');
       damageEnemy(t, w.dmg, b.type);
@@ -950,9 +953,9 @@ function checkMine(b) {
   const c = centerOf(b);
   for (const u of B.units) {
     if (u.air || u.hp <= 0) continue;
-    if (Math.hypot(u.x - c.x, u.y - c.y) <= DEFS.mine.range * TILE) {
+    if (Math.hypot(u.x - c.x, u.y - c.y) <= DEFS[b.type].range * TILE) {
       b._dead = true;
-      splashDamage(c.x, c.y, DEFS.mine.splash, statsFor('mine', b.level).dmg, false, 'mine');
+      splashDamage(c.x, c.y, DEFS[b.type].splash, statsFor(b.type, b.level).dmg, false, b.type);
       explosion(c.x, c.y, 26);
       Sound.play('bigboom'); buzz(30);
       return;

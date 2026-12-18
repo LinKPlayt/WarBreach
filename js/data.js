@@ -1233,7 +1233,7 @@ const UPDATE55_VERSION = '5.5';
 const UPDATE56_VERSION = '5.6';
 // Build of these files. Must match version.json and the ?v= on every script and stylesheet in
 // index.html (tests/logic.test.js checks); bump all three together for every release.
-const BUILD = '7.1.0';
+const BUILD = '8.0.0';
 
 Object.assign(DEFS, {
   vengeance: {
@@ -1470,3 +1470,38 @@ Object.assign(TROOPS, {
   gunship: { name: 'Heavy Gunship', hp: 1900, dmg: 75, rate: 1.5, range: 5.0, speed: 1.5, space: 12, time: 280, cost: { gold: 2400, steel: 1200, oil: 400 }, unlock: 12, r: 20, color: '#3e5040', flying: true, air: true, shot: 'heli',
     desc: 'Twin rocket pods over the battlefield. Ground troops cannot reach it; hits ground and air.' },
 });
+
+/* =================== Update 8.0: Field Engineering =================== */
+const UPDATE8_VERSION = '8.0';
+// Field structures are built in battle with Supplies earned from kills. They carry the `decoy` flag
+// (battle-only, never saved, ignored by every base system) and their level follows the Command Center.
+const FIELD_HP = (base, growth) => ({ base, growth });
+Object.assign(DEFS, {
+  fieldwall: { name: 'Field Barricade', code: 'XB', cat: 'hidden', size: 1, max: MAX_LEVEL, decoy: true, field: true, desc: 'A quick barricade of crates and steel plate.', cost: { base: { gold: 0 }, growth: 1 }, time: { base: 0, growth: 1 }, hp: FIELD_HP(520, 1.45) },
+  fieldturret: { name: 'Field Turret', code: 'XT', cat: 'hidden', size: 1, max: MAX_LEVEL, decoy: true, field: true, desc: 'A tripod machine gun. Hits ground and air.', cost: { base: { gold: 0 }, growth: 1 }, time: { base: 0, growth: 1 }, hp: FIELD_HP(480, 1.42), dmg: { base: 14, growth: 1.3 }, fireRate: 3, range: 4.2, targets: 'both' },
+  flaknest: { name: 'Flak Nest', code: 'XF', cat: 'hidden', size: 1, max: MAX_LEVEL, decoy: true, field: true, desc: 'A light flak gun. Only fires at aircraft.', cost: { base: { gold: 0 }, growth: 1 }, time: { base: 0, growth: 1 }, hp: FIELD_HP(480, 1.42), dmg: { base: 50, growth: 1.3 }, fireRate: 1.2, range: 6, targets: 'air' },
+  fieldmine: { name: 'Field Mine', code: 'XM', cat: 'hidden', size: 1, max: MAX_LEVEL, decoy: true, field: true, trap: true, desc: 'A buried charge.', cost: { base: { gold: 0 }, growth: 1 }, time: { base: 0, growth: 1 }, hp: FIELD_HP(1, 1), dmg: { base: 130, growth: 1.35 }, fireRate: 0, range: 0.6, splash: 1.3, targets: 'ground' },
+  ammocache: { name: 'Ammo Cache', code: 'XA', cat: 'hidden', size: 1, max: MAX_LEVEL, decoy: true, field: true, aura: 'rate', auraRange: 3.5, auraBase: 0.2, auraPer: 0, desc: 'Stacked ammunition crates: defenses within 3.5 tiles fire 20% faster.', cost: { base: { gold: 0 }, growth: 1 }, time: { base: 0, growth: 1 }, hp: FIELD_HP(420, 1.42) },
+});
+for (const t of ['fieldwall', 'fieldturret', 'flaknest', 'fieldmine', 'ammocache']) LIMITS[t] = new Array(MAX_HQ + 1).fill(0);
+NO_PARAGON.push('fieldturret', 'flaknest');
+const FIELD = {
+  hq: 3,             // Command Center level that unlocks field engineering
+  start: 60,         // Supplies at the start of a battle
+  practiceStart: 400,
+  perBounty: 0.2,    // Supplies per kill = bounty x this (at least 1)
+  waveBonus: 10,     // + this x wave number for every cleared wave
+  max: 18,           // field structures standing at once at Command Center 12 (6 + level; see fieldMax)
+  growth: 0.15,      // each copy of a structure costs 15% more than the last in that battle
+  items: [
+    { type: 'fieldwall', name: 'Barricade', cost: 30, n: 3, desc: 'Three barricades across the road' },
+    { type: 'fieldmine', name: 'Mine cluster', cost: 55, n: 3, desc: 'Three mines around the spot' },
+    { type: 'fieldturret', name: 'Field Turret', cost: 110, n: 1, desc: 'Machine gun, ground and air' },
+    { type: 'flaknest', name: 'Flak Nest', cost: 120, n: 1, desc: 'Anti-air only, long reach' },
+    { type: 'ammocache', name: 'Ammo Cache', cost: 90, n: 1, desc: 'Nearby defenses fire 20% faster' },
+  ],
+};
+ORDER_TYPES.push({ id: 'field', text: n => `Build ${n} field structures in battle`, n: [4, 8, 14], reward: 3 });
+CONTRACT_TYPES.push({ id: 'field', text: n => `Build ${n} field structures in battle`, n: [30, 50, 80] });
+MISSIONS.push({ id: 'field1', text: 'Build 10 field structures in battle', progress: s => [s.stats.fieldBuilt || 0, 10], reward: { medals: 10 } });
+ACHIEVEMENTS.push({ id: 'engineer', name: 'Sapper Corps', stat: s => s.stats.fieldBuilt || 0, tiers: [25, 150, 600], medals: [5, 15, 40], unit: 'field structures built in battle' });

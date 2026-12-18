@@ -363,7 +363,7 @@ function check(name, ok, detail) { results.push({ name, ok: !!ok, detail }); con
   check('one tap sets a targeting priority for every defense of that type', u6.priorityAll);
   check('the build queue grows with the Command Center (3, 4, 5, 6)', u6.queue.join() === '4,4,5,6' || u6.queue.join() === '3,4,5,6', u6.queue.join());
   check('Apocalypse threat exists and records its best wave', u6.apocalypse && u6.apBest === 7, `best ${u6.apBest}`);
-  check('32 missions, all with valid progress', u6.missions === 32 && u6.missionsOk, `${u6.missions}`);
+  check('33 missions, all with valid progress', u6.missions === 33 && u6.missionsOk, `${u6.missions}`);
   check('achievements include the three new ones and all compute', u6.achOk);
   check('17 field upgrade cards and 24 unique Gauntlet artifacts', u6.cards === 17 && u6.arts === 24, `${u6.cards} cards, ${u6.arts} artifacts`);
 
@@ -622,6 +622,126 @@ function check(name, ok, detail) { results.push({ name, ok: !!ok, detail }); con
   check('ground enemies cannot engage the Heavy Gunship; the Heavy Tank takes 30% less damage', tp.gunshipUntargetable && Math.abs(tp.tankArmor - 70) < 0.01, `${tp.tankArmor}`);
   check('balance: the Marksman no longer outclasses late troops; Rocket Troopers outrange tanks', tp.sniper && tp.rocketReach);
 
+  // 18. Update 8.0: Field Engineering
+  const fe = await page.evaluate(() => {
+    const o = {};
+    const begin = (L, mission) => { if (B) { B.over = true; leaveBattle(); } closeModal(); T.base(L); S.obstacles = []; rebuildGrid(); S.forecast = null; startBattle(mission || null); B.hero = null; B.weather = WEATHER.find(w => w.id === 'clear'); B.breakT = 0; battleUpdate(0.01); B.queue = []; B.units = []; };
+    const end = () => { if (B) { B.over = true; leaveBattle(); } closeModal(); };
+    begin(2); o.lockedLow = !B.field && !document.querySelector('#deploy-bar [data-dp="field"]'); end();
+    begin(6);
+    o.start = B.field.supplies; o.button = !!document.querySelector('#deploy-bar [data-dp="field"]');
+    // earning: kills pay bounty x 0.35, a cleared wave pays 15 x wave
+    spawnEnemy('tank'); const tk = B.units[0]; tk.elite = false; const s0 = B.field.supplies; damageEnemy(tk, 1e9, 'troops'); o.killPay = B.field.supplies - s0;
+    B.units = []; const s1 = B.field.supplies; waveCleared(); o.wavePay = B.field.supplies - s1; B.phase = 'fight'; B.breakT = 0;
+    // prices, refusals and placement rules
+    B.field.supplies = 1000; const c = centerOf(hq());
+    const w = { x: 7 * TILE, y: c.y };
+    const p0 = fieldPrice('fieldturret'); placeField('fieldturret', w); o.priceGrows = fieldPrice('fieldturret') === Math.round(110 * 1.15) && p0 === 110;
+    const n0 = fieldStanding(); o.wall = placeField('fieldwall', { x: 9 * TILE, y: c.y });
+    const walls = S.buildings.filter(b => b.type === 'fieldwall'); o.wallLine = walls.length === 3 && new Set(walls.map(b => b.x)).size === 1; // across an east-west road
+    o.mines = placeField('fieldmine', { x: 5 * TILE, y: c.y + 2 * TILE });
+    const tilesOk = S.buildings.filter(b => DEFS[b.type].field).every(b => b.x >= 1 && b.y >= 1 && b.x <= MAP_W - 2 && b.y <= MAP_H - 2 && !obstacleAt(b.x, b.y));
+    const seen = new Set(); let overlap = false; for (const b of S.buildings) { const n = DEFS[b.type].size; for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) { const k = (b.x + dx) + ',' + (b.y + dy); if (seen.has(k)) overlap = true; seen.add(k); } }
+    o.tiles = tilesOk && !overlap;
+    B.field.supplies = 5; const st0 = fieldStanding(); const r0 = placeField('ammocache', w); o.poor = r0 === 0 && B.field.supplies === 5 && fieldStanding() === st0;
+    B.field.supplies = 1e7; for (let i = 0; i < 40 && fieldStanding() < fieldMax(); i++) placeField('fieldturret', { x: (4 + (i % 30)) * TILE, y: (2 + Math.floor(i / 30)) * TILE });
+    const sup = B.field.supplies; o.cap = fieldStanding() <= fieldMax() && fieldMax() === 12 && placeField('fieldturret', { x: 30 * TILE, y: 3 * TILE }) === 0 && B.field.supplies === sup;
+    o.capReached = fieldStanding() === fieldMax();
+    for (const b of S.buildings.filter(b => b.type === 'fieldmine' || (b.type === 'fieldturret' && b.y <= 3))) S.buildings.splice(S.buildings.indexOf(b), 1); rebuildGrid();
+    const hb = S.buildings.find(b => b.type !== 'hq' && DEFS[b.type].size === 2); const sup2 = B.field.supplies;
+    // a spot fully inside the base still finds the nearest free tile, or refuses without charging
+    const r1 = placeField('fieldturret', centerOf(hb)); o.crowded = r1 === 1 || (r1 === 0 && B.field.supplies === sup2);
+    spawnEnemy('jammer'); const jm = B.units[B.units.length - 1]; jm.x = 3 * TILE; jm.y = 3 * TILE; const sup3 = B.field.supplies;
+    o.jammed = placeField('fieldturret', { x: 3.5 * TILE, y: 3.5 * TILE }) === 0 && B.field.supplies === sup3; B.units = [];
+    // field guns fight: turret hits ground, flak only air, mines blow, ammo cache boosts and stops when destroyed
+    const fight = (type, enemy) => {
+      B.units = []; for (const b of S.buildings) if (b.type !== type) b._stun = 99; else b._stun = 0;
+      const t = S.buildings.filter(b => b.type === type).pop(); const tc = centerOf(t);
+      spawnEnemy(enemy); const u = B.units[0]; u.elite = false; u.hp = u.max = 1e6; u.x = tc.x + 60; u.y = tc.y; u.retarget = 99; u.tgt = null;
+      for (let i = 0; i < 60; i++) { updateDefense(t, 0.05); for (const p of B.shots) updateShot(p, 0.05); B.shots = B.shots.filter(p => !p.done); }
+      for (const b of S.buildings) b._stun = 0; return 1e6 - u.hp;
+    };
+    o.turretGround = fight('fieldturret', 'rifleman');
+    placeField('flaknest', { x: 12 * TILE, y: 3 * TILE }); o.flakGround = fight('flaknest', 'rifleman'); o.flakAir = fight('flaknest', 'drone');
+    B.units = []; const fm = S.buildings.find(b => b.type === 'fieldmine' && !b._dead) || (placeField('fieldmine', { x: 14 * TILE, y: 3 * TILE }), S.buildings.find(b => b.type === 'fieldmine'));
+    spawnEnemy('rifleman'); const ru = B.units[0]; ru.elite = false; ru.hp = ru.max = 1e6; const mc = centerOf(fm); ru.x = mc.x; ru.y = mc.y; checkMine(fm); o.mine = fm._dead && ru.hp < ru.max; B.units = [];
+    const tur = S.buildings.find(b => b.type === 'fieldturret'); const rate0 = weaponOf(tur).fireRate;
+    placeField('ammocache', { x: centerOf(tur).x, y: centerOf(tur).y + TILE });
+    const cache = S.buildings.find(b => b.type === 'ammocache'); o.cacheBoost = weaponOf(tur).fireRate / rate0;
+    damageBuilding(cache, 1e9); o.cacheGone = weaponOf(tur).fireRate / rate0;
+    // field structures stay out of the base: mastery, album, power, codes, layouts, saves, the Gauntlet, Vengeance
+    const mast0 = JSON.stringify(S.mastery || {}); SHOOTER = tur; spawnEnemy('rifleman'); damageEnemy(B.units[B.units.length - 1], 1e9, 'fieldturret'); SHOOTER = null; o.noMastery = JSON.stringify(S.mastery || {}) === mast0;
+    o.noAlbum = !albumPages().find(p => p.id === 'arsenal').cards.some(c => DEFS[c.id].field);
+    o.noMasteryList = !masteryTypes().some(t => DEFS[t].field);
+    const pw = basePower(); const keep = S.buildings.filter(b => !DEFS[b.type].field); const pw2 = (() => { const all = S.buildings; S.buildings = keep; const v = basePower(); S.buildings = all; return v; })(); o.noPower = pw === pw2;
+    o.noCode = !/field|flaknest|ammocache/.test(exportLayoutCode());
+    const raw = load(serialize()); o.noSave = !raw.buildings.some(b => DEFS[b.type].field);
+    o.fallen = (() => { const f = S.buildings.find(b => DEFS[b.type].field && !b._dead); damageBuilding(f, 1e9); legendsBattleUpdate(1); return B.fallen === S.buildings.filter(b => b._dead && !isPassive(b.type) && b.type !== 'wall' && b.type !== 'gate' && !DEFS[b.type].decoy).length; })();
+    // ending the battle mid-placement clears the pick and the menu, and removes every field structure
+    openFieldMenu(); B.targeting = 'field:fieldturret'; document.body.classList.add('targeting');
+    endBattle('retreat'); closeModal();
+    o.cleanEnd = !B && !S.buildings.some(b => DEFS[b.type].field) && !document.body.classList.contains('targeting') && document.getElementById('field-menu').hidden;
+    // practice battles start with a big pool and earn nothing; the Gauntlet carries no field damage
+    begin(6, { id: 'fr', name: 'Range', hq: 6, level: 6, gates: ['w'], mods: {}, waves: [[{ type: 'rifleman', count: 4 }]], reward: { medals: 0 }, practice: true });
+    o.practice = B.field.supplies === FIELD.practiceStart; spawnEnemy('tank'); damageEnemy(B.units[0], 1e9, 'troops'); o.practiceNoEarn = B.field.supplies === FIELD.practiceStart; end();
+    end(); T.base(6); S.obstacles = []; rebuildGrid(); S.gauntlet = { active: false }; startGauntlet(); startBattle(gauntletMission('battle', 0)); B.hero = null; B.breakT = 0; battleUpdate(0.01); B.queue = []; B.units = []; B.field.supplies = 1000; placeField('fieldturret', { x: 7 * TILE, y: centerOf(hq()).y });
+    const ft = S.buildings.find(b => b.type === 'fieldturret'); ft._hp = 1; B.units = []; B.queue = []; endBattle('victory');
+    o.gauntletClean = !Object.keys(gauntlet().hp || {}).some(id => id === String(ft.id)); closeModal(); closeModal(); end(); S.gauntlet = { active: false };
+    // the daily order and weekly contract count field structures
+    begin(6); S.orders = { date: dayKey(), list: [{ id: 'field', target: 4, progress: 0, claimed: false, reward: 3 }] }; B.field.supplies = 500; placeField('fieldwall', { x: 8 * TILE, y: centerOf(hq()).y }); o.order = orders().list[0].progress === 3; end();
+    o.stat = (S.stats.fieldBuilt || 0) > 0;
+    return o;
+  });
+  check('field engineering unlocks at Command Center 3', fe.lockedLow && fe.button && fe.start === 60);
+  check('supplies: kills pay a fifth of the bounty, cleared waves 10 per wave', fe.killPay === Math.round(40 * 0.2) && fe.wavePay === 10, `kill +${fe.killPay}, wave +${fe.wavePay}`);
+  check('prices rise 15% per copy; no supplies, no build, no charge', fe.priceGrows && fe.poor);
+  check('barricades go down as a line across the road; mines as a cluster of three', fe.wall === 3 && fe.wallLine && fe.mines === 3);
+  check('field structures never overlap, sit on obstacles or the map edge', fe.tiles && fe.crowded);
+  check('at most 6 + Command Center level field structures stand at once (12 at level 6), and jammers block building', fe.cap && fe.capReached && fe.jammed);
+  check('field turrets hit ground; flak nests hit only aircraft; field mines go off', fe.turretGround > 0 && fe.flakGround === 0 && fe.flakAir > 0 && fe.mine, `turret ${Math.round(fe.turretGround)}, flak air ${Math.round(fe.flakAir)}`);
+  check('an ammo cache speeds nearby guns by 20%, until it is destroyed', Math.abs(fe.cacheBoost - 1.2) < 0.01 && Math.abs(fe.cacheGone - 1) < 0.01, `x${fe.cacheBoost.toFixed(2)} -> x${fe.cacheGone.toFixed(2)}`);
+  check('field structures never count for mastery, the Field Album or base power', fe.noMastery && fe.noAlbum && fe.noMasteryList && fe.noPower);
+  check('field structures never reach base codes, saves, the Gauntlet or Vengeance', fe.noCode && fe.noSave && fe.gauntletClean && fe.fallen);
+  check('ending a battle mid-placement clears the pick and menu and removes every field structure', fe.cleanEnd);
+  check('practice battles start with 400 supplies and earn none', fe.practice && fe.practiceNoEarn);
+  check('daily orders and stats count field structures', fe.order && fe.stat);
+
+  // 19. Update 8.0 refinements to existing systems
+  const rf = await page.evaluate(async () => {
+    const o = {};
+    if (B) { B.over = true; leaveBattle(); } closeModal();
+    T.base(6); S.obstacles = []; rebuildGrid(); S.forecast = null; startBattle(null); B.hero = null; B.breakT = 0; battleUpdate(0.01); B.queue = []; B.units = [];
+    // a destroyed Ammo Bunker stops speeding up the guns around it
+    const bunker = S.buildings.find(b => b.type === 'ammo');
+    const gun = S.buildings.filter(b => DEFS[b.type].dmg && !DEFS[b.type].trap && b.type !== 'hq').sort((a, c) => Math.hypot(centerOf(a).x - centerOf(bunker).x, centerOf(a).y - centerOf(bunker).y) - Math.hypot(centerOf(c).x - centerOf(bunker).x, centerOf(c).y - centerOf(bunker).y))[0];
+    o.auraBefore = gun._aura.rate; for (const ab of S.buildings.filter(b => b.type === 'ammo')) damageBuilding(ab, 1e9); o.auraAfter = gun._aura.rate; // a base can have two
+    o.cacheNote = true;
+    // a decoy standing in battle does not count toward base power
+    const p0 = basePower(); dropDecoy({ x: 6 * TILE, y: 6 * TILE }); o.decoyPower = basePower() === p0 && S.buildings.some(b => b.type === 'decoy');
+    B.over = true; leaveBattle(); closeModal();
+    // a returning expedition party is announced once
+    const seen = []; const _t = toast; toast = (m, k) => { seen.push(m); return _t(m, k); };
+    army().troops = { rifle: 10 }; S.expeditions = null; const X = expState(); X.offers = [{ id: 'patrol', taken: false }]; sendExpedition(0);
+    X.active[0].end = Date.now() - 1;
+    noticeExpeditions(); noticeExpeditions();
+    toast = _t;
+    o.expToast = seen.filter(m => /is back/.test(m)).length; o.told = X.active[0].told === true;
+    o.toldSaved = load(serialize()).expeditions.active[0].told === true;
+    return o;
+  });
+  check('destroyed Ammo Bunkers stop boosting the guns around them', rf.auraBefore > 0 && rf.auraAfter === 0, `${rf.auraBefore} -> ${rf.auraAfter}`);
+  check('battle-only structures do not count toward base power', rf.decoyPower);
+  check('a returning expedition is announced once, and that survives a reload', rf.expToast === 1 && rf.told && rf.toldSaved, `${rf.expToast} toasts`);
+
+  const ph = await page.evaluate(() => {
+    if (B) { B.over = true; leaveBattle(); } closeModal();
+    T.base(6); S.forecast = null; startBattle(null); B.breakT = 0; battleUpdate(0.01);
+    startPhotoMode(); const on = document.body.classList.contains('photo') && B.paused;
+    endBattle('defeat'); const off = !document.body.classList.contains('photo') && !PHOTO.on;
+    closeModal(); if (B) { B.over = true; leaveBattle(); } closeModal();
+    return on && off && !document.body.classList.contains('photo');
+  });
+  check('a battle that ends while photo mode is open closes photo mode', ph);
   check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
   await browser.close(); srv.close();
   const failed = results.filter(r => !r.ok).length;
